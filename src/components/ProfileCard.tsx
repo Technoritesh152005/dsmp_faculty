@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ExternalLink, CheckCircle, AlertCircle } from 'lucide-react';
 import { useProfile } from '../hooks/useProfile';
+import { fetchBackend } from '../lib/api';
 
 export default function ProfileCard() {
   const { profile, isLoading, refetch } = useProfile();
@@ -17,7 +18,7 @@ export default function ProfileCard() {
     setSyncMessage(null);
 
     try {
-      const response = await fetch('/api/scholar/sync', {
+      const response = await fetchBackend('api/scholar/sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -26,19 +27,19 @@ export default function ProfileCard() {
         })
       });
 
-      const data = await response.json();
+      const data = await response.json().catch(() => null);
 
-      if (data.success) {
+      if (response.ok && data?.success) {
         setSyncMessage({ type: 'success', text: 'Publications updated successfully' });
         setTimeout(() => {
           refetch();
           setSyncMessage(null);
         }, 1500);
       } else {
-        setSyncMessage({ type: 'error', text: data.message || 'Sync failed. Check Scholar ID and try again.' });
+        setSyncMessage({ type: 'error', text: data?.message || 'Sync failed. Check Scholar ID and try again.' });
       }
-    } catch (error) {
-      setSyncMessage({ type: 'error', text: 'Sync failed. Check Scholar ID and try again.' });
+    } catch {
+      setSyncMessage({ type: 'error', text: 'Sync failed because the backend is unavailable.' });
     } finally {
       setIsSyncing(false);
     }

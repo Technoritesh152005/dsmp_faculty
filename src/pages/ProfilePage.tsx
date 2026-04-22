@@ -2,6 +2,7 @@ import { useState } from 'react';
 import DashboardLayout from '../components/DashboardLayout';
 import { ExternalLink, Edit, User, X, CheckCircle, AlertCircle } from 'lucide-react';
 import { useProfile } from '../hooks/useProfile';
+import { fetchBackend } from '../lib/api';
 
 interface ProfilePageProps {
   onLogout: () => void;
@@ -10,7 +11,7 @@ interface ProfilePageProps {
 }
 
 export default function ProfilePage({ onLogout, activeMenuItem, onSidebarItemClick }: ProfilePageProps) {
-  const { profile, isLoading, updateProfile } = useProfile();
+  const { profile, isLoading, updateProfile, refetch } = useProfile();
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [editForm, setEditForm] = useState({
     full_name: '',
@@ -72,7 +73,7 @@ export default function ProfilePage({ onLogout, activeMenuItem, onSidebarItemCli
     setSyncMessage(null);
 
     try {
-      const response = await fetch('/api/scholar/sync', {
+      const response = await fetchBackend('api/scholar/sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -81,18 +82,18 @@ export default function ProfilePage({ onLogout, activeMenuItem, onSidebarItemCli
         })
       });
 
-      const data = await response.json();
+      const data = await response.json().catch(() => null);
 
-      if (data.success) {
+      if (response.ok && data?.success) {
         setSyncMessage({ type: 'success', text: 'Publications updated successfully' });
         setTimeout(() => {
-          location.reload();
+          refetch();
         }, 1500);
       } else {
-        setSyncMessage({ type: 'error', text: data.message || 'Sync failed. Check Scholar ID and try again.' });
+        setSyncMessage({ type: 'error', text: data?.message || 'Sync failed. Check Scholar ID and try again.' });
       }
-    } catch (error) {
-      setSyncMessage({ type: 'error', text: 'Sync failed. Check Scholar ID and try again.' });
+    } catch {
+      setSyncMessage({ type: 'error', text: 'Sync failed because the backend is unavailable.' });
     } finally {
       setIsSyncing(false);
     }

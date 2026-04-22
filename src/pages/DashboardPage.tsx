@@ -4,6 +4,7 @@ import ProfileCard from '../components/ProfileCard';
 import StatsTile from '../components/StatsTile';
 import RecentActivities from '../components/RecentActivities';
 import { useProfile } from '../hooks/useProfile';
+import { fetchBackend } from '../lib/api';
 import { Brain, CheckCircle, AlertCircle } from 'lucide-react';
 
 interface DashboardPageProps {
@@ -30,7 +31,7 @@ export default function DashboardPage({
     setAnalysisMessage(null);
 
     try {
-      const response = await fetch('http://localhost:5000/api/ai/analyze', {
+      const response = await fetchBackend('api/ai/analyze', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -38,19 +39,19 @@ export default function DashboardPage({
         })
       });
 
-      const data = await response.json();
+      const data = await response.json().catch(() => null);
 
-      if (data.success) {
+      if (response.ok && data?.success) {
         setAnalysisMessage({ type: 'success', text: `Analysis complete! Score: ${data.score}, Category: ${data.category}` });
         setTimeout(() => {
           refetch();
           setAnalysisMessage(null);
         }, 2000);
       } else {
-        setAnalysisMessage({ type: 'error', text: 'Analysis failed. Try again.' });
+        setAnalysisMessage({ type: 'error', text: data?.message || 'Analysis failed. Try again.' });
       }
-    } catch (error) {
-      setAnalysisMessage({ type: 'error', text: 'Analysis failed. Try again.' });
+    } catch {
+      setAnalysisMessage({ type: 'error', text: 'Analysis failed because the backend is unavailable.' });
     } finally {
       setIsAnalyzing(false);
     }
